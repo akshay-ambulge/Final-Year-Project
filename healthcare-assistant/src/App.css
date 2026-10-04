@@ -1,0 +1,169 @@
+.header {
+  background: #1f3a5f;
+  color: #fff;
+  padding: 18px 32px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.header p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #c9d4e3;
+}
+
+.main {
+  max-width: 860px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #d5d9e0;
+  border-radius: 4px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  color: #1f3a5f;
+  border-bottom: 1px solid #e3e6eb;
+  padding-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-bottom: 12px;
+}
+
+.field label {
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: #444;
+}
+
+input,
+select,
+textarea {
+  padding: 8px;
+  border: 1px solid #bfc5ce;
+  border-radius: 3px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #1f3a5f;
+}
+
+textarea {
+  resize: vertical;
+}
+
+@media (max-width: 600px) {
+  .row {
+    flex-direction: column;
+  }
+}
+
+.hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #666;
+}
+
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+}
+
+.file-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid #e3e6eb;
+  border-bottom: none;
+  font-size: 14px;
+}
+
+.file-list li:last-child {
+  border-bottom: 1px solid #e3e6eb;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #a33;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.btn-primary {
+  background: #1f3a5f;
+  color: #fff;
+  border: none;
+  padding: 10px 24px;
+  font-size: 15px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: #17304f;
+}
+
+.btn-primary:disabled {
+  background: #8a97a8;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: #fff;
+  color: #333;
+  border: 1px solid #bfc5ce;
+  padding: 10px 24px;
+  font-size: 15px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #f2f4f7;
+}
+
+.result-text {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font-size: 14px;
+  background: #f8f9fb;
+  border: 1px solid #e3e6eb;
+  padding: 14px;
+}
