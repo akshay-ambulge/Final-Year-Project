@@ -50,6 +50,15 @@ export function downloadReport({ patient, symptoms, history, files, result }) {
   }
 
   lines.push('')
+  if (result.verification) {
+    const v = result.verification
+    lines.push('')
+    lines.push('VERIFICATION')
+    lines.push('----------------')
+    lines.push(`Confidence: ${v.confidence}`)
+    v.unsupported_claims.forEach((c) => lines.push(`Not fully supported: ${c}`))
+    v.safety_flags.forEach((s) => lines.push(`Safety flag: ${s}`))
+  }
   lines.push('SUPPORTING EVIDENCE')
   lines.push('----------------')
   result.evidence.forEach((e, i) => {

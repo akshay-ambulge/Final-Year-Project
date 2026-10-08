@@ -273,3 +273,30 @@ textarea {
   padding-top: 14px;
   border-top: 1px solid #e3e6eb;
 }
+
+.verify-box {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #d5d9e0;
+  background: #f8f9fb;
+  font-size: 13px;
+}
+
+.verify-box p {
+  margin: 4px 0;
+}
+
+.verify-box ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.verify-ok {
+  border-color: #b9d8bb;
+  background: #f1f8f1;
+}
+
+.verify-warn {
+  border-color: #ecd9a0;
+  background: #fff8e1;
+}

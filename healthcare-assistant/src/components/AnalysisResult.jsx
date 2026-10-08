@@ -2,6 +2,7 @@ import { useState } from 'react'
 import EvidenceList from './EvidenceList'
 import PatientSummary from './PatientSummary'
 import { downloadReport } from '../report'
+import VerificationPanel from './VerificationPanel'
 
 function AnalysisResult({ result, loading, patient, symptoms, history, files }) {
   const [tab, setTab] = useState('analysis')
@@ -56,6 +57,8 @@ function AnalysisResult({ result, loading, patient, symptoms, history, files }) 
                   <p className="para">{result.answer}</p>
                 </>
               )}
+              
+              <VerificationPanel verification={result.verification} />
 
               <p className="notice">
                 For decision support only. Final clinical decisions rest with

@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+from verifier import verify
 
 from documents import extract_text
 from rag import retrieve
@@ -35,6 +36,38 @@ Reply ONLY with a JSON object with these keys:
 "summary": a short paragraph summarising the findings,
 "observations": a list of 3 to 5 short key observations (with citations where possible),
 "answer": a direct answer to the clinician's question, or an empty string if no question was asked."""
+
+MAX_RETRIES = 2
+
+
+def generate_analysis(p, symptoms, h, question, docs, sources, feedback=""):
+    content = build_prompt(p, symptoms, h, question, docs, sources)
+    if feedback:
+        content += (
+            "\n\nREVIEWER FEEDBACK ON YOUR PREVIOUS DRAFT\n"
+            f"These claims were not supported by the sources: {feedback}\n"
+            "Rewrite the analysis. Remove or soften unsupported claims, "
+            "or clearly state that the sources do not cover them."
+        )
+    completion = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": content},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0.3,
+    )
+    return json.loads(completion.choices[0].message.content)
+
+
+def merge_sources(old, new, limit=6):
+    seen = {s["excerpt"] for s in old}
+    for s in new:
+        if s["excerpt"] not in seen:
+            old.append(s)
+            seen.add(s["excerpt"])
+    return old[:limit]
 
 
 def build_prompt(patient, symptoms, history, question, docs, sources):
@@ -97,20 +130,28 @@ async def analyse(
     query = f"{symptoms}. {h.get('diseases', '')}. {question}"
     sources = retrieve(query, k=4)
 
+    patient_text = (
+        f"Allergies: {h.get('allergies') or 'None stated'}\n"
+        f"Current medications: {h.get('medications') or 'None stated'}\n"
+        f"Previous diseases: {h.get('diseases') or 'None stated'}"
+    )
+
+    feedback = ""
+    attempts = 0
     try:
-        completion = client.chat.completions.create(
-            model=MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": build_prompt(p, symptoms, h, question, docs, sources),
-                },
-            ],
-            response_format={"type": "json_object"},
-            temperature=0.3,
-        )
-        ai = json.loads(completion.choices[0].message.content)
+        while True:
+            ai = generate_analysis(p, symptoms, h, question, docs, sources, feedback)
+            check = verify(client, MODEL, ai, sources, patient_text)
+            attempts += 1
+            print(f"Verification attempt {attempts}: supported = {check['supported']}")
+
+            if check["supported"] is not False or attempts > MAX_RETRIES or not sources:
+                break
+
+            # Not supported: refine the search and try again
+            extra_query = check["search_hint"] or " ".join(check["unsupported_claims"])[:200]
+            sources = merge_sources(sources, retrieve(extra_query, k=4))
+            feedback = "; ".join(check["unsupported_claims"])
     except Exception as e:
         print("AI error:", e)
         raise HTTPException(status_code=500, detail="AI request failed")
@@ -143,4 +184,11 @@ async def analyse(
         "question": question,
         "answer": ai.get("answer", ""),
         "evidence": evidence,
+        "verification": {
+            "supported": check["supported"],
+            "unsupported_claims": check["unsupported_claims"],
+            "safety_flags": check["safety_flags"],
+            "confidence": check["confidence"],
+            "retries": attempts - 1,
+        },
     }
