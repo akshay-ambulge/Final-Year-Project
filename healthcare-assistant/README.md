@@ -1,16 +1,23 @@
-# React + Vite
+# Multimodal Agentic RAG Healthcare Decision Support Assistant
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Decision-support prototype for healthcare professionals. Fictional data only.
 
-Currently, two official plugins are available:
+## Requirements
+- Node.js, Python 3.10+, Tesseract OCR (with Hindi and Marathi data)
+- Free Groq API key (console.groq.com)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Setup
+### Backend
+    cd backend
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    (create backend/.env with: GROQ_API_KEY=your_key)
+    python ingest.py
+    uvicorn main:app --reload
 
-## React Compiler
+### Frontend
+    npm install
+    npm run dev
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Open http://localhost:5173

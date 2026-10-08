@@ -10,6 +10,7 @@ from verifier import verify
 
 from documents import extract_text
 from rag import retrieve
+from translator import english_query, translate_result
 
 load_dotenv()
 
@@ -29,6 +30,7 @@ SYSTEM_PROMPT = """You are a clinical decision-support assistant for healthcare 
 You do not diagnose. You suggest possibilities and recommend further evaluation.
 You are given patient data, text from uploaded documents, and numbered MEDICAL SOURCES retrieved from a knowledge base.
 Rules:
+- The clinician's input may be in English, Hindi or Marathi. Always write your reply in English.
 - Base medical statements on the numbered sources and cite them like [1] or [2].
 - If the sources do not cover something, say so clearly instead of guessing.
 - Always mention allergies and current medications if they are relevant.
@@ -117,6 +119,7 @@ async def analyse(
     symptoms: str = Form(...),
     history: str = Form(...),
     question: str = Form(""),
+    language: str = Form("English"),
     files: List[UploadFile] = File(default=[]),
 ):
     p = json.loads(patient)
@@ -127,7 +130,9 @@ async def analyse(
         data = await f.read()
         docs.append((f.filename, extract_text(f.filename, data)))
 
-    query = f"{symptoms}. {h.get('diseases', '')}. {question}"
+    query = english_query(
+        client, MODEL, f"{symptoms}. {h.get('diseases', '')}. {question}"
+    )
     sources = retrieve(query, k=4)
 
     patient_text = (
@@ -156,6 +161,19 @@ async def analyse(
         print("AI error:", e)
         raise HTTPException(status_code=500, detail="AI request failed")
 
+    final = translate_result(
+        client,
+        MODEL,
+        {
+            "summary": ai.get("summary", ""),
+            "observations": ai.get("observations", []),
+            "answer": ai.get("answer", ""),
+            "unsupported_claims": check["unsupported_claims"],
+            "safety_flags": check["safety_flags"],
+        },
+        language,
+    )
+
     evidence = [
         {
             "title": s["title"],
@@ -179,15 +197,15 @@ async def analyse(
         })
 
     return {
-        "summary": ai.get("summary", ""),
-        "observations": ai.get("observations", []),
+        "summary": final["summary"],
+        "observations": final["observations"],
         "question": question,
-        "answer": ai.get("answer", ""),
+        "answer": final["answer"],
         "evidence": evidence,
         "verification": {
             "supported": check["supported"],
-            "unsupported_claims": check["unsupported_claims"],
-            "safety_flags": check["safety_flags"],
+            "unsupported_claims": final["unsupported_claims"],
+            "safety_flags": final["safety_flags"],
             "confidence": check["confidence"],
             "retries": attempts - 1,
         },

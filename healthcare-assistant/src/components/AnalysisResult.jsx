@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import EvidenceList from './EvidenceList'
 import PatientSummary from './PatientSummary'
-import { downloadReport } from '../report'
+import { downloadReport, printReport } from '../report'
 import VerificationPanel from './VerificationPanel'
 
 function AnalysisResult({ result, loading, patient, symptoms, history, files }) {
@@ -57,7 +57,7 @@ function AnalysisResult({ result, loading, patient, symptoms, history, files }) 
                   <p className="para">{result.answer}</p>
                 </>
               )}
-              
+
               <VerificationPanel verification={result.verification} />
 
               <p className="notice">
@@ -83,10 +83,18 @@ function AnalysisResult({ result, loading, patient, symptoms, history, files }) 
             <button
               className="btn-primary"
               onClick={() =>
+                printReport({ patient, symptoms, history, files, result })
+              }
+            >
+              Save as PDF
+            </button>
+            <button
+              className="btn-secondary"
+              onClick={() =>
                 downloadReport({ patient, symptoms, history, files, result })
               }
             >
-              Download Report
+              Download as Text
             </button>
           </div>
         </>

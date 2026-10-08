@@ -7,6 +7,7 @@ import FileUpload from './components/FileUpload'
 import QuestionBox from './components/QuestionBox'
 import AnalysisResult from './components/AnalysisResult'
 import { analyseCase } from './api'
+import LanguageSelect from './components/LanguageSelect'
 
 const emptyPatient = { name: '', age: '', sex: '', notes: '' }
 const emptyHistory = { diseases: '', allergies: '', medications: '', other: '' }
@@ -19,6 +20,7 @@ function App() {
   const [history, setHistory] = useState(emptyHistory)
   const [files, setFiles] = useState([])
   const [question, setQuestion] = useState('')
+  const [language, setLanguage] = useState('English')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
 
@@ -32,7 +34,7 @@ function App() {
     setResult(null)
 
     try {
-      const data = await analyseCase({ patient, symptoms, history, files, question })
+      const data = await analyseCase({ patient, symptoms, history, files, question, language })
       setResult(data)
     } catch (error) {
       alert('Could not reach the server. Is the backend running?')
@@ -59,6 +61,7 @@ function App() {
       </header>
 
       <main className="main">
+        <LanguageSelect language={language} setLanguage={setLanguage} />
         <PatientForm patient={patient} setPatient={setPatient} />
         <Symptoms symptoms={symptoms} setSymptoms={setSymptoms} />
         <MedicalHistory history={history} setHistory={setHistory} />   
@@ -85,6 +88,9 @@ function App() {
           files={files}
         />       
       </main>
+      <footer className="footer">
+        Academic prototype. Use fictional patient data only. Not a substitute for clinical judgement.
+      </footer>
     </div>
   )
 }

@@ -15,8 +15,11 @@ MAX_OCR_PAGES = 5
 
 
 def ocr_image(img: Image.Image) -> str:
-    img = img.convert("L")  
-    return pytesseract.image_to_string(img, lang="eng")
+    img = img.convert("L")
+    try:
+        return pytesseract.image_to_string(img, lang="eng+hin+mar")
+    except pytesseract.TesseractError:
+        return pytesseract.image_to_string(img, lang="eng")
 
 
 def ocr_pdf(data: bytes) -> str:
