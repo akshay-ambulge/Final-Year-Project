@@ -6,6 +6,7 @@ import MedicalHistory from './components/MedicalHistory'
 import FileUpload from './components/FileUpload'
 import QuestionBox from './components/QuestionBox'
 import AnalysisResult from './components/AnalysisResult'
+import { analyseCase } from './api'
 
 const emptyPatient = { name: '', age: '', sex: '', notes: '' }
 const emptyHistory = { diseases: '', allergies: '', medications: '', other: '' }
@@ -18,30 +19,26 @@ function App() {
   const [history, setHistory] = useState(emptyHistory)
   const [files, setFiles] = useState([])
   const [question, setQuestion] = useState('')
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  const handleAnalyse = () => {
+  const handleAnalyse = async () => {
     if (!symptoms.trim()) {
       alert('Please enter the symptoms before analysing.')
       return
     }
 
     setLoading(true)
-    setResult('')
+    setResult(null)
 
-    setTimeout(() => {
-      setResult(
-        `Case summary for ${patient.name || 'the patient'}\n\n` +
-        `Reported symptoms: ${symptoms}\n\n` +
-        `Documents reviewed: ${files.length}\n\n` +
-        `Question: ${question || 'No specific question asked'}\n\n` +
-        `Preliminary observations:\n` +
-        `- This is a sample response. The AI model is not connected yet.\n` +
-        `- The final system will show evidence-based findings here.`
-      )
-      setLoading(false)
-    }, 2000)
+    try {
+      const data = await analyseCase({ patient, symptoms, history, files, question })
+      setResult(data)
+    } catch (error) {
+      alert('Could not reach the server. Is the backend running?')
+    }
+
+    setLoading(false)
   }
 
   const handleReset = () => {
@@ -50,7 +47,7 @@ function App() {
     setHistory(emptyHistory)
     setFiles([])
     setQuestion('')
-    setResult('')
+    setResult(null)
     setLoading(false)
   }
 
@@ -79,7 +76,14 @@ function App() {
             Clear / Reset Case
           </button>
         </div>
-        <AnalysisResult result={result} loading={loading} />         
+        <AnalysisResult
+          result={result}
+          loading={loading}
+          patient={patient}
+          symptoms={symptoms}
+          history={history}
+          files={files}
+        />       
       </main>
     </div>
   )
