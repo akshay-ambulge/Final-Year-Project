@@ -6,7 +6,9 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+
 from documents import extract_text
+from rag import retrieve
 
 load_dotenv()
 
@@ -24,19 +26,27 @@ app.add_middleware(
 
 SYSTEM_PROMPT = """You are a clinical decision-support assistant for healthcare professionals.
 You do not diagnose. You suggest possibilities and recommend further evaluation.
+You are given patient data, text from uploaded documents, and numbered MEDICAL SOURCES retrieved from a knowledge base.
+Rules:
+- Base medical statements on the numbered sources and cite them like [1] or [2].
+- If the sources do not cover something, say so clearly instead of guessing.
+- Always mention allergies and current medications if they are relevant.
 Reply ONLY with a JSON object with these keys:
 "summary": a short paragraph summarising the findings,
-"observations": a list of 3 to 5 short key observations,
-"answer": a direct answer to the clinician's question, or an empty string if no question was asked.
-Always mention allergies and current medications if they are relevant."""
+"observations": a list of 3 to 5 short key observations (with citations where possible),
+"answer": a direct answer to the clinician's question, or an empty string if no question was asked."""
 
 
-def build_prompt(patient, symptoms, history, question, docs):
+def build_prompt(patient, symptoms, history, question, docs, sources):
     doc_text = ""
     for name, text in docs:
         doc_text += f"\n--- {name} ---\n"
-        doc_text += text if text else "(No readable text found. It may be a scanned file.)"
+        doc_text += text if text else "(No readable text found.)"
         doc_text += "\n"
+
+    source_text = "\n".join(
+        f"[{i + 1}] ({s['title']}) {s['excerpt']}" for i, s in enumerate(sources)
+    )
 
     return f"""PATIENT
 Name: {patient.get('name') or 'Not provided'}
@@ -55,6 +65,9 @@ Other: {history.get('other') or 'Not provided'}
 
 UPLOADED DOCUMENTS
 {doc_text or 'None'}
+
+MEDICAL SOURCES
+{source_text or 'No sources found in the knowledge base.'}
 
 CLINICIAN'S QUESTION
 {question or 'No specific question.'}"""
@@ -81,12 +94,18 @@ async def analyse(
         data = await f.read()
         docs.append((f.filename, extract_text(f.filename, data)))
 
+    query = f"{symptoms}. {h.get('diseases', '')}. {question}"
+    sources = retrieve(query, k=4)
+
     try:
         completion = client.chat.completions.create(
             model=MODEL,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_prompt(p, symptoms, h, question, docs)},
+                {
+                    "role": "user",
+                    "content": build_prompt(p, symptoms, h, question, docs, sources),
+                },
             ],
             response_format={"type": "json_object"},
             temperature=0.3,
@@ -96,7 +115,16 @@ async def analyse(
         print("AI error:", e)
         raise HTTPException(status_code=500, detail="AI request failed")
 
-    evidence = []
+    evidence = [
+        {
+            "title": s["title"],
+            "source": s["source"],
+            "type": "Medical source",
+            "excerpt": s["excerpt"],
+        }
+        for s in sources
+    ]
+
     for name, text in docs:
         if text:
             excerpt = text[:300].replace("\n", " ") + ("..." if len(text) > 300 else "")

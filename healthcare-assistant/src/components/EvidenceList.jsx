@@ -1,10 +1,10 @@
 function EvidenceList({ evidence }) {
   return (
     <div>
-      <p className="hint">
-        Sample evidence is shown. The final system will list the sources
-        retrieved by the RAG pipeline here.
-      </p>
+    <p className="hint">
+        Passages retrieved from the medical knowledge base, followed by the
+        documents uploaded for this case. Numbers match the citations in the analysis.
+    </p>
 
       {evidence.map((item, i) => (
         <div className="evidence-item" key={i}>
