@@ -11,6 +11,7 @@ from verifier import verify
 from documents import extract_text
 from rag import retrieve
 from translator import english_query, translate_result
+from vision import analyse_image
 
 load_dotenv()
 
@@ -114,6 +115,7 @@ def home():
 
 
 @app.post("/analyse")
+@app.post("/analyse")
 async def analyse(
     patient: str = Form(...),
     symptoms: str = Form(...),
@@ -121,31 +123,51 @@ async def analyse(
     question: str = Form(""),
     language: str = Form("English"),
     files: List[UploadFile] = File(default=[]),
+    images: List[UploadFile] = File(default=[]),
 ):
     p = json.loads(patient)
     h = json.loads(history)
 
+    # 1. Documents (PDF, text, OCR)
     docs = []
     for f in files:
         data = await f.read()
         docs.append((f.filename, extract_text(f.filename, data)))
 
+    # 2. Medical images (vision model)
+    image_findings = []
+    for img in images[:3]:
+        data = await img.read()
+        text = analyse_image(client, img.filename, data, f"{symptoms}. {question}")
+        image_findings.append((img.filename, text))
+
+    prompt_docs = docs + [
+        (f"{name} (medical image analysis)", text) for name, text in image_findings
+    ]
+
+    # 3. RAG retrieval
     query = english_query(
         client, MODEL, f"{symptoms}. {h.get('diseases', '')}. {question}"
     )
     sources = retrieve(query, k=4)
 
+    # 4. Safety data for the verifier
     patient_text = (
         f"Allergies: {h.get('allergies') or 'None stated'}\n"
         f"Current medications: {h.get('medications') or 'None stated'}\n"
         f"Previous diseases: {h.get('diseases') or 'None stated'}"
     )
+    for name, text in image_findings:
+        patient_text += f"\nImage finding ({name}): {text[:500]}"
 
+    # 5. Generate, verify, retry
     feedback = ""
     attempts = 0
     try:
         while True:
-            ai = generate_analysis(p, symptoms, h, question, docs, sources, feedback)
+            ai = generate_analysis(
+                p, symptoms, h, question, prompt_docs, sources, feedback
+            )
             check = verify(client, MODEL, ai, sources, patient_text)
             attempts += 1
             print(f"Verification attempt {attempts}: supported = {check['supported']}")
@@ -153,7 +175,6 @@ async def analyse(
             if check["supported"] is not False or attempts > MAX_RETRIES or not sources:
                 break
 
-            # Not supported: refine the search and try again
             extra_query = check["search_hint"] or " ".join(check["unsupported_claims"])[:200]
             sources = merge_sources(sources, retrieve(extra_query, k=4))
             feedback = "; ".join(check["unsupported_claims"])
@@ -161,6 +182,7 @@ async def analyse(
         print("AI error:", e)
         raise HTTPException(status_code=500, detail="AI request failed")
 
+    # 6. Translate the final result
     final = translate_result(
         client,
         MODEL,
@@ -174,6 +196,7 @@ async def analyse(
         language,
     )
 
+    # 7. Evidence list: medical sources, documents, images
     evidence = [
         {
             "title": s["title"],
@@ -196,12 +219,21 @@ async def analyse(
             "excerpt": excerpt,
         })
 
+    for name, text in image_findings:
+        evidence.append({
+            "title": name,
+            "source": "Described by a vision AI model",
+            "type": "Medical image",
+            "excerpt": text,
+        })
+
     return {
         "summary": final["summary"],
         "observations": final["observations"],
         "question": question,
         "answer": final["answer"],
         "evidence": evidence,
+        "image_findings": [{"name": n, "findings": t} for n, t in image_findings],
         "verification": {
             "supported": check["supported"],
             "unsupported_claims": final["unsupported_claims"],

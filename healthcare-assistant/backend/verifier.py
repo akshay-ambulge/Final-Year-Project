@@ -3,6 +3,7 @@ import json
 SYSTEM_PROMPT = """You are a strict medical fact-checker and medication-safety reviewer.
 You receive an ANALYSIS, numbered SOURCES and the patient's safety data.
 Check each medical claim in the analysis against the sources.
+Statements that only restate the patient's own data or the image findings given in PATIENT SAFETY DATA do not need source support.
 Reply ONLY with a JSON object with these keys:
 "supported": true only if every medical claim is backed by the sources, otherwise false,
 "unsupported_claims": list of short strings, the claims NOT backed by the sources (empty list if none),

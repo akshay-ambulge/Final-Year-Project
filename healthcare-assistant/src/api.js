@@ -1,4 +1,4 @@
-export async function analyseCase({ patient, symptoms, history, files, question, language }) {
+export async function analyseCase({ patient, symptoms, history, files, images, question, language }) {
   const formData = new FormData()
   formData.append('patient', JSON.stringify(patient))
   formData.append('symptoms', symptoms)
@@ -6,6 +6,7 @@ export async function analyseCase({ patient, symptoms, history, files, question,
   formData.append('question', question)
   formData.append('language', language)
   files.forEach((f) => formData.append('files', f))
+  images.forEach((f) => formData.append('images', f))
 
   const response = await fetch('http://localhost:8000/analyse', {
     method: 'POST',

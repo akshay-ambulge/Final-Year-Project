@@ -1,7 +1,7 @@
 function QuestionBox({ question, setQuestion }) {
   return (
     <section className="card">
-      <h2>5. Your Question</h2>
+      <h2>6. Your Question</h2>
       <div className="field">
         <label>Ask something about this case</label>
         <textarea

@@ -21,6 +21,13 @@ export function getSummaryRows({ patient, symptoms, history, files, result }) {
       label: 'Reports uploaded',
       value: files.length ? files.map((f) => f.name).join(', ') : 'None',
     },
+    {
+      label: 'Medical images',
+      value:
+        result.image_findings && result.image_findings.length
+          ? result.image_findings.map((i) => i.name).join(', ')
+          : 'None',
+    },
     { label: 'AI findings', value: result.summary },
   ]
 }
