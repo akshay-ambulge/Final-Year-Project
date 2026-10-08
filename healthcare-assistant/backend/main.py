@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+from documents import extract_text
 
 load_dotenv()
 
@@ -30,7 +31,13 @@ Reply ONLY with a JSON object with these keys:
 Always mention allergies and current medications if they are relevant."""
 
 
-def build_prompt(patient, symptoms, history, question, file_names):
+def build_prompt(patient, symptoms, history, question, docs):
+    doc_text = ""
+    for name, text in docs:
+        doc_text += f"\n--- {name} ---\n"
+        doc_text += text if text else "(No readable text found. It may be a scanned file.)"
+        doc_text += "\n"
+
     return f"""PATIENT
 Name: {patient.get('name') or 'Not provided'}
 Age: {patient.get('age') or 'Not provided'}
@@ -46,7 +53,8 @@ Allergies: {history.get('allergies') or 'Not provided'}
 Current medications: {history.get('medications') or 'Not provided'}
 Other: {history.get('other') or 'Not provided'}
 
-UPLOADED DOCUMENTS (names only): {', '.join(file_names) or 'None'}
+UPLOADED DOCUMENTS
+{doc_text or 'None'}
 
 CLINICIAN'S QUESTION
 {question or 'No specific question.'}"""
@@ -67,14 +75,18 @@ async def analyse(
 ):
     p = json.loads(patient)
     h = json.loads(history)
-    file_names = [f.filename for f in files]
+
+    docs = []
+    for f in files:
+        data = await f.read()
+        docs.append((f.filename, extract_text(f.filename, data)))
 
     try:
         completion = client.chat.completions.create(
             model=MODEL,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_prompt(p, symptoms, h, question, file_names)},
+                {"role": "user", "content": build_prompt(p, symptoms, h, question, docs)},
             ],
             response_format={"type": "json_object"},
             temperature=0.3,
@@ -84,19 +96,23 @@ async def analyse(
         print("AI error:", e)
         raise HTTPException(status_code=500, detail="AI request failed")
 
+    evidence = []
+    for name, text in docs:
+        if text:
+            excerpt = text[:300].replace("\n", " ") + ("..." if len(text) > 300 else "")
+        else:
+            excerpt = "No readable text could be extracted from this file."
+        evidence.append({
+            "title": name,
+            "source": "Uploaded by clinician",
+            "type": "Patient document",
+            "excerpt": excerpt,
+        })
+
     return {
         "summary": ai.get("summary", ""),
         "observations": ai.get("observations", []),
         "question": question,
         "answer": ai.get("answer", ""),
-        # Real sources come in Phase D (RAG). For now only the uploaded files are listed.
-        "evidence": [
-            {
-                "title": name,
-                "source": "Uploaded by clinician",
-                "type": "Patient document",
-                "excerpt": "Document content is not read yet. This comes in the next phase.",
-            }
-            for name in file_names
-        ],
+        "evidence": evidence,
     }
